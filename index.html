@@ -6,13 +6,15 @@
     <meta name="theme-color" content="#0f766e" />
     <title>Quét QR CCCD</title>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="style.css?v=20260604-4" />
+    <link rel="stylesheet" href="style.css?v=20260604-5" />
     <script src="jsQR.js?v=20260604-4" defer></script>
-    <script src="app.js?v=20260604-4" defer></script>
+    <script src="officers.js?v=20260604-5" defer></script>
+    <script src="app.js?v=20260604-5" defer></script>
   </head>
   <body>
     <main class="app-shell">
       <header class="app-header">
+        <img class="app-logo" src="logo.png" alt="Công an phường Đông Hưng Thuận" />
         <div>
           <p class="eyebrow">Cổng tiếp nhận</p>
           <h1>Quét QR CCCD</h1>
@@ -97,6 +99,22 @@
               <option value="Cổng phụ">Cổng phụ</option>
             </select>
           </label>
+
+          <label>
+            Ca trực
+            <select id="ca_truc" name="ca_truc" required></select>
+          </label>
+
+          <label>
+            Cán bộ trực cổng
+            <select id="can_bo_truc" name="can_bo_truc" required>
+              <option value="">Chọn cán bộ trực</option>
+            </select>
+          </label>
+
+          <div id="shiftSummary" class="summary-box">
+            Chưa có lượt lưu trong ca hiện tại.
+          </div>
 
           <label>
             Liên hệ thực hiện việc gì

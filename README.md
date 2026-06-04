@@ -7,6 +7,9 @@ Thu muc nay gom day du ma nguon:
 - `app.js`
 - `manifest.json`
 - `service-worker.js`
+- `jsQR.js`
+- `officers.js`
+- `logo.png`
 - `Code.gs`
 
 ## Cach cai dat nhanh
@@ -33,6 +36,9 @@ Bang URL Apps Script vua copy.
 - `app.js`
 - `manifest.json`
 - `service-worker.js`
+- `jsQR.js`
+- `officers.js`
+- `logo.png`
 
 10. Mo link Vercel HTTPS tren dien thoai de quet QR CCCD.
 
@@ -54,4 +60,6 @@ Neu khong quet duoc, bam `Nhap tay`, dien thong tin roi luu.
 - Camera can HTTPS, nen hay dung link Vercel.
 - Khong luu tu dong sau khi quet; nguoi dung phai bam luu.
 - Apps Script se tu tao sheet `NHAN_KHAU` va dong tieu de neu chua co.
+- Apps Script se tu tao sheet `TONG_CA_NGAY` de tong hop luot vao theo ngay, cong va ca truc.
 - Neu trung so CCCD, Apps Script se tra ve thong bao `Da ton tai CCCD`.
+- Khi thay doi `Code.gs`, can deploy lai Google Apps Script de Web App nhan ban moi.

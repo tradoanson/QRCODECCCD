@@ -27,6 +27,19 @@ body {
   font-size: 16px;
 }
 
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image: url("logo.png");
+  background-repeat: no-repeat;
+  background-position: center 72px;
+  background-size: min(82vw, 520px);
+  opacity: 0.055;
+  pointer-events: none;
+}
+
 button,
 input,
 select,
@@ -42,10 +55,20 @@ textarea {
 
 .app-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 10px 0 16px;
+}
+
+.app-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: var(--shadow);
 }
 
 .eyebrow {
@@ -198,6 +221,17 @@ h1 {
   color: var(--danger);
 }
 
+.summary-box {
+  margin-top: 12px;
+  border: 1px solid #abefc6;
+  border-radius: 8px;
+  background: #ecfdf3;
+  color: var(--success);
+  padding: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
 .form-panel {
   display: grid;
   gap: 14px;
@@ -268,6 +302,15 @@ textarea {
   .reader,
   .reader video {
     min-height: 250px;
+  }
+
+  .app-header {
+    align-items: flex-start;
+  }
+
+  .app-logo {
+    width: 54px;
+    height: 54px;
   }
 
   .button-grid,

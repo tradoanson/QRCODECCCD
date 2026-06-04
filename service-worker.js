@@ -1,10 +1,12 @@
-const CACHE_NAME = "qr-cccd-pwa-v4";
+const CACHE_NAME = "qr-cccd-pwa-v5";
 const APP_FILES = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
   "./jsQR.js",
+  "./officers.js",
+  "./logo.png",
   "./manifest.json",
 ];
 

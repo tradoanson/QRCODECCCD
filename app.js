@@ -1,4 +1,4 @@
-const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzny0oty_xvil-giEvnC6tLWYLwxIp6Tf3bRYmUykgRUm9iCHSpvS97uFdjSQsfxH4krQ/exec";
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyDrZtMwo6KobO0gMOwMttXrWuBy4p19cEQeWxqAW0rPG_JONz2mqtyCxMpeaWLYkb0fw/exec";
 
 const elements = {
   reader: document.getElementById("reader"),
@@ -9,6 +9,7 @@ const elements = {
   stopScanBtn: document.getElementById("stopScanBtn"),
   photoScanBtn: document.getElementById("photoScanBtn"),
   qrImageInput: document.getElementById("qrImageInput"),
+  shiftSummary: document.getElementById("shiftSummary"),
   manualBtn: document.getElementById("manualBtn"),
   pasteQrBtn: document.getElementById("pasteQrBtn"),
   resetBtn: document.getElementById("resetBtn"),
@@ -26,11 +27,34 @@ const fieldNames = [
   "ngay_cap_cccd",
   "so_dien_thoai",
   "cong_vao",
+  "ca_truc",
+  "can_bo_truc",
   "noi_dung_lien_he",
   "nhap_tay",
   "raw_qr",
   "ghi_chu",
 ];
+
+const shiftsByGate = {
+  "Cổng chính": [
+    { label: "08 giờ - 11 giờ", start: "08:00", end: "11:00" },
+    { label: "11 giờ - 14 giờ", start: "11:00", end: "14:00" },
+    { label: "14 giờ - 17 giờ", start: "14:00", end: "17:00" },
+    { label: "17 giờ - 20 giờ", start: "17:00", end: "20:00" },
+    { label: "20 giờ - 23 giờ", start: "20:00", end: "23:00" },
+    { label: "23 giờ - 01 giờ", start: "23:00", end: "01:00" },
+    { label: "01 giờ - 03 giờ", start: "01:00", end: "03:00" },
+    { label: "03 giờ - 05 giờ", start: "03:00", end: "05:00" },
+    { label: "05 giờ - 08 giờ", start: "05:00", end: "08:00" },
+  ],
+  "Cổng phụ": [
+    { label: "08 giờ - 23 giờ", start: "08:00", end: "23:00" },
+    { label: "23 giờ - 01 giờ", start: "23:00", end: "01:00" },
+    { label: "01 giờ - 03 giờ", start: "01:00", end: "03:00" },
+    { label: "03 giờ - 05 giờ", start: "03:00", end: "05:00" },
+    { label: "05 giờ - 08 giờ", start: "05:00", end: "08:00" },
+  ],
+};
 
 let isScanning = false;
 let lastRawText = "";
@@ -49,6 +73,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   bindEvents();
+  populateOfficerSelect();
+  updateShiftOptions();
   updateEnvironmentMessage();
 });
 
@@ -62,9 +88,78 @@ function bindEvents() {
   elements.resetBtn.addEventListener("click", resetForm);
   elements.scanNextBtn.addEventListener("click", scanNext);
   elements.form.addEventListener("submit", saveToGoogleSheet);
+  document.getElementById("cong_vao").addEventListener("change", updateShiftOptions);
+  document.getElementById("ca_truc").addEventListener("change", () => updateShiftSummaryText());
+  document.getElementById("can_bo_truc").addEventListener("change", () => updateShiftSummaryText());
 
   document.getElementById("so_cccd").addEventListener("input", onlyDigits);
   document.getElementById("so_cmnd_cu").addEventListener("input", onlyDigits);
+}
+
+function populateOfficerSelect() {
+  const select = document.getElementById("can_bo_truc");
+  if (!select) return;
+
+  const officers = Array.isArray(window.OFFICERS) ? window.OFFICERS : [];
+  select.innerHTML = '<option value="">Chọn cán bộ trực</option>';
+
+  for (const officer of officers) {
+    const label = officer.role ? `${officer.name} - ${officer.role}` : officer.name;
+    const option = document.createElement("option");
+    option.value = label;
+    option.textContent = label;
+    select.appendChild(option);
+  }
+}
+
+function updateShiftOptions() {
+  const gate = getFieldValue("cong_vao") || "Cổng chính";
+  const select = document.getElementById("ca_truc");
+  if (!select) return;
+
+  const currentValue = select.value;
+  const shifts = shiftsByGate[gate] || shiftsByGate["Cổng chính"];
+  select.innerHTML = "";
+
+  for (const shift of shifts) {
+    const option = document.createElement("option");
+    option.value = shift.label;
+    option.textContent = shift.label;
+    option.dataset.start = shift.start;
+    option.dataset.end = shift.end;
+    select.appendChild(option);
+  }
+
+  const stillValid = shifts.some((shift) => shift.label === currentValue);
+  select.value = stillValid ? currentValue : getCurrentShift(gate).label;
+  updateShiftSummaryText();
+}
+
+function getCurrentShift(gate, date = new Date()) {
+  const shifts = shiftsByGate[gate] || shiftsByGate["Cổng chính"];
+  const minutes = date.getHours() * 60 + date.getMinutes();
+  return shifts.find((shift) => isMinuteInShift(minutes, shift)) || shifts[0];
+}
+
+function isMinuteInShift(minutes, shift) {
+  const start = timeToMinutes(shift.start);
+  const end = timeToMinutes(shift.end);
+  if (start < end) return minutes >= start && minutes < end;
+  return minutes >= start || minutes < end;
+}
+
+function timeToMinutes(time) {
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+function updateShiftSummaryText(countText = "") {
+  if (!elements.shiftSummary) return;
+
+  const gate = getFieldValue("cong_vao") || "Cổng chính";
+  const shift = getFieldValue("ca_truc") || getCurrentShift(gate).label;
+  const officer = getFieldValue("can_bo_truc") || "chưa chọn cán bộ";
+  elements.shiftSummary.textContent = countText || `${gate}, ca ${shift}. Cán bộ trực: ${officer}.`;
 }
 
 function updateEnvironmentMessage() {
@@ -570,6 +665,7 @@ async function pasteQrText() {
 
 function resetForm(showMessage = true) {
   elements.form.reset();
+  updateShiftOptions();
   setFieldValue("nhap_tay", "Không");
   setFieldValue("raw_qr", "");
   lastRawText = "";
@@ -624,6 +720,9 @@ async function saveToGoogleSheet(event) {
 
     const warningText = result.warning ? ` ${result.warning}` : "";
     setMessage(`${result.message || "Lưu thành công."}${warningText}`, result.warning ? "warning" : "success");
+    if (result.summary && result.summary.tong_luot_ca) {
+      updateShiftSummaryText(`${payload.cong_vao}, ca ${payload.ca_truc}: tổng ${result.summary.tong_luot_ca} lượt hôm nay. Cán bộ trực: ${payload.can_bo_truc}.`);
+    }
     elements.saveBtn.textContent = "Đã lưu";
   } catch (error) {
     setMessage(`Lỗi kết nối Google Apps Script: ${error.message}`, "error");
@@ -647,6 +746,14 @@ function validatePayload(payload) {
 
   if (!payload.cong_vao) {
     return { ok: false, message: "Vui lòng chọn cổng vào." };
+  }
+
+  if (!payload.ca_truc) {
+    return { ok: false, message: "Vui lòng chọn ca trực." };
+  }
+
+  if (!payload.can_bo_truc) {
+    return { ok: false, message: "Vui lòng chọn cán bộ trực cổng." };
   }
 
   return { ok: true };
