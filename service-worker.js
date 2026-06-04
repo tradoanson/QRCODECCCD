@@ -1,4 +1,4 @@
-const CACHE_NAME = "qr-cccd-pwa-v2";
+const CACHE_NAME = "qr-cccd-pwa-v3";
 const APP_FILES = [
   "./",
   "./index.html",

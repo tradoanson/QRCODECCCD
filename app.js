@@ -7,6 +7,8 @@ const elements = {
   badge: document.getElementById("connectionBadge"),
   startScanBtn: document.getElementById("startScanBtn"),
   stopScanBtn: document.getElementById("stopScanBtn"),
+  photoScanBtn: document.getElementById("photoScanBtn"),
+  qrImageInput: document.getElementById("qrImageInput"),
   manualBtn: document.getElementById("manualBtn"),
   pasteQrBtn: document.getElementById("pasteQrBtn"),
   resetBtn: document.getElementById("resetBtn"),
@@ -49,6 +51,8 @@ document.addEventListener("DOMContentLoaded", () => {
 function bindEvents() {
   elements.startScanBtn.addEventListener("click", startScan);
   elements.stopScanBtn.addEventListener("click", stopScan);
+  elements.photoScanBtn.addEventListener("click", openPhotoScanner);
+  elements.qrImageInput.addEventListener("change", scanQrImage);
   elements.manualBtn.addEventListener("click", enableManualEntry);
   elements.pasteQrBtn.addEventListener("click", pasteQrText);
   elements.resetBtn.addEventListener("click", resetForm);
@@ -97,7 +101,6 @@ async function startScan() {
       cameraConfig,
       {
         fps: 15,
-        qrbox: getQrBoxSize,
         disableFlip: false,
         experimentalFeatures: {
           useBarCodeDetectorIfSupported: true,
@@ -110,7 +113,7 @@ async function startScan() {
     isScanning = true;
     setScannerButtons(true);
     elements.badge.textContent = "Đang quét";
-    setMessage("Đưa QR CCCD vào vùng camera, giữ cách khoảng 15-25 cm và chờ camera lấy nét.", "info");
+    setMessage("Đưa QR CCCD vào khung camera, giữ cách khoảng 15-25 cm. Nếu chưa đọc được, bấm Chụp ảnh QR.", "info");
   } catch (error) {
     setScannerButtons(false);
     restoreReaderPlaceholder();
@@ -193,6 +196,41 @@ async function handleQrSuccess(rawText) {
 
   setMessage("Đã quét xong. Hãy kiểm tra thông tin, chọn cổng vào rồi bấm lưu.", "success");
   document.getElementById("cong_vao").focus();
+}
+
+async function openPhotoScanner() {
+  await stopScan();
+  elements.qrImageInput.value = "";
+  elements.qrImageInput.click();
+}
+
+async function scanQrImage(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  if (!window.Html5Qrcode) {
+    setMessage("Thư viện quét QR chưa tải xong. Hãy kiểm tra mạng rồi thử lại.", "error");
+    return;
+  }
+
+  setMessage("Đang đọc QR từ ảnh vừa chọn.", "info");
+
+  const scanner = new Html5Qrcode("reader", getScannerOptions());
+
+  try {
+    const rawText = await scanner.scanFile(file, true);
+    await scanner.clear();
+    lastRawText = "";
+    await handleQrSuccess(rawText);
+  } catch (error) {
+    try {
+      await scanner.clear();
+    } catch (clearError) {
+      console.warn(clearError);
+    }
+    restoreReaderPlaceholder();
+    setMessage("Chưa đọc được QR từ ảnh. Hãy chụp rõ phần QR, đủ sáng, không bị lóa rồi thử lại.", "error");
+  }
 }
 
 function parseCCCD(rawText) {
@@ -432,12 +470,6 @@ function restoreReaderPlaceholder() {
       <span>Bấm bắt đầu quét để mở camera sau</span>
     </div>
   `;
-}
-
-function getQrBoxSize(viewfinderWidth, viewfinderHeight) {
-  const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-  const size = Math.floor(minEdge * 0.86);
-  return { width: size, height: size };
 }
 
 function getCameraErrorMessage(error) {
