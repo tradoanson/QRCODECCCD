@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#0f766e" />
     <title>Quét QR CCCD</title>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=20260604-2" />
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-    <script src="app.js" defer></script>
+    <script src="app.js?v=20260604-2" defer></script>
   </head>
   <body>
     <main class="app-shell">
@@ -32,6 +32,7 @@
           <button id="startScanBtn" type="button" class="btn btn-primary">Bắt đầu quét</button>
           <button id="stopScanBtn" type="button" class="btn btn-secondary" disabled>Dừng quét</button>
           <button id="manualBtn" type="button" class="btn btn-secondary">Nhập tay</button>
+          <button id="pasteQrBtn" type="button" class="btn btn-secondary">Dán mã QR</button>
           <button id="resetBtn" type="button" class="btn btn-ghost">Làm mới</button>
         </div>
       </section>

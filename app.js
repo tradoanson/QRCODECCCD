@@ -8,6 +8,7 @@ const elements = {
   startScanBtn: document.getElementById("startScanBtn"),
   stopScanBtn: document.getElementById("stopScanBtn"),
   manualBtn: document.getElementById("manualBtn"),
+  pasteQrBtn: document.getElementById("pasteQrBtn"),
   resetBtn: document.getElementById("resetBtn"),
   saveBtn: document.getElementById("saveBtn"),
   scanNextBtn: document.getElementById("scanNextBtn"),
@@ -32,10 +33,13 @@ const fieldNames = [
 let qrScanner = null;
 let isScanning = false;
 let lastRawText = "";
+let lastScanHintAt = 0;
 
 document.addEventListener("DOMContentLoaded", () => {
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("service-worker.js").catch(() => {});
+    navigator.serviceWorker.register("service-worker.js").then((registration) => {
+      registration.update().catch(() => {});
+    }).catch(() => {});
   }
 
   bindEvents();
@@ -46,6 +50,7 @@ function bindEvents() {
   elements.startScanBtn.addEventListener("click", startScan);
   elements.stopScanBtn.addEventListener("click", stopScan);
   elements.manualBtn.addEventListener("click", enableManualEntry);
+  elements.pasteQrBtn.addEventListener("click", pasteQrText);
   elements.resetBtn.addEventListener("click", resetForm);
   elements.scanNextBtn.addEventListener("click", scanNext);
   elements.form.addEventListener("submit", saveToGoogleSheet);
@@ -85,28 +90,68 @@ async function startScan() {
 
   try {
     elements.reader.innerHTML = "";
-    qrScanner = new Html5Qrcode("reader");
+    qrScanner = new Html5Qrcode("reader", getScannerOptions());
+    const cameraConfig = await getPreferredCameraConfig();
 
     await qrScanner.start(
-      { facingMode: "environment" },
+      cameraConfig,
       {
-        fps: 10,
+        fps: 15,
         qrbox: getQrBoxSize,
-        aspectRatio: 1.333,
+        disableFlip: false,
+        experimentalFeatures: {
+          useBarCodeDetectorIfSupported: true,
+        },
       },
       handleQrSuccess,
-      () => {}
+      handleQrFailure
     );
 
     isScanning = true;
     setScannerButtons(true);
     elements.badge.textContent = "Đang quét";
-    setMessage("Đưa mã QR CCCD vào giữa khung camera.", "info");
+    setMessage("Đưa QR CCCD vào vùng camera, giữ cách khoảng 15-25 cm và chờ camera lấy nét.", "info");
   } catch (error) {
     setScannerButtons(false);
     restoreReaderPlaceholder();
     setMessage(`Không mở được camera: ${getCameraErrorMessage(error)}`, "error");
   }
+}
+
+function getScannerOptions() {
+  if (!window.Html5QrcodeSupportedFormats) return {};
+
+  return {
+    formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+  };
+}
+
+async function getPreferredCameraConfig() {
+  try {
+    const cameras = await Html5Qrcode.getCameras();
+    if (!cameras || cameras.length === 0) {
+      return { facingMode: { ideal: "environment" } };
+    }
+
+    const backCamera = cameras.find((camera) =>
+      /back|rear|environment|sau|camera 0/i.test(camera.label || "")
+    );
+
+    if (backCamera) return backCamera.id;
+    return { facingMode: { ideal: "environment" } };
+  } catch (error) {
+    return { facingMode: { ideal: "environment" } };
+  }
+}
+
+function handleQrFailure() {
+  if (!isScanning) return;
+
+  const now = Date.now();
+  if (now - lastScanHintAt < 6500) return;
+
+  lastScanHintAt = now;
+  setMessage("Đang tìm QR. Hãy đưa mã vào giữa camera, đủ sáng, không rung và tránh phản chiếu.", "info");
 }
 
 async function stopScan() {
@@ -245,6 +290,19 @@ function enableManualEntry() {
   document.getElementById("ho_ten").focus();
 }
 
+async function pasteQrText() {
+  await stopScan();
+
+  const rawText = window.prompt("Dán nguyên chuỗi đọc được từ QR CCCD vào đây để kiểm tra parse:");
+  if (!rawText || !rawText.trim()) {
+    setMessage("Chưa có dữ liệu QR để kiểm tra.", "warning");
+    return;
+  }
+
+  lastRawText = "";
+  await handleQrSuccess(rawText.trim());
+}
+
 function resetForm(showMessage = true) {
   elements.form.reset();
   setFieldValue("nhap_tay", "Không");
@@ -378,7 +436,7 @@ function restoreReaderPlaceholder() {
 
 function getQrBoxSize(viewfinderWidth, viewfinderHeight) {
   const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-  const size = Math.floor(minEdge * 0.72);
+  const size = Math.floor(minEdge * 0.86);
   return { width: size, height: size };
 }
 
