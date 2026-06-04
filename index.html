@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f766e" />
+    <title>Quét QR CCCD</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="app-header">
+        <div>
+          <p class="eyebrow">Cổng tiếp nhận</p>
+          <h1>Quét QR CCCD</h1>
+        </div>
+        <span id="connectionBadge" class="badge">Sẵn sàng</span>
+      </header>
+
+      <section class="scanner-panel" aria-label="Khu vực quét QR">
+        <div id="reader" class="reader">
+          <div class="reader-placeholder">
+            <strong>Camera</strong>
+            <span>Bấm bắt đầu quét để mở camera sau</span>
+          </div>
+        </div>
+
+        <div class="button-grid">
+          <button id="startScanBtn" type="button" class="btn btn-primary">Bắt đầu quét</button>
+          <button id="stopScanBtn" type="button" class="btn btn-secondary" disabled>Dừng quét</button>
+          <button id="manualBtn" type="button" class="btn btn-secondary">Nhập tay</button>
+          <button id="resetBtn" type="button" class="btn btn-ghost">Làm mới</button>
+        </div>
+      </section>
+
+      <section class="status-panel" aria-live="polite">
+        <div id="messageBox" class="message message-info">
+          Mở bằng link HTTPS trên Safari hoặc Chrome để camera hoạt động ổn định.
+        </div>
+      </section>
+
+      <form id="cccdForm" class="form-panel" autocomplete="off">
+        <fieldset>
+          <legend>Thông tin CCCD</legend>
+
+          <label>
+            Số CCCD
+            <input id="so_cccd" name="so_cccd" inputmode="numeric" maxlength="12" placeholder="12 số" />
+          </label>
+
+          <label>
+            Số CMND cũ
+            <input id="so_cmnd_cu" name="so_cmnd_cu" inputmode="numeric" placeholder="Nếu có" />
+          </label>
+
+          <label>
+            Họ và tên
+            <input id="ho_ten" name="ho_ten" required placeholder="Nguyễn Văn A" />
+          </label>
+
+          <div class="field-row">
+            <label>
+              Ngày sinh
+              <input id="ngay_sinh" name="ngay_sinh" inputmode="numeric" placeholder="dd/mm/yyyy" />
+            </label>
+
+            <label>
+              Giới tính
+              <input id="gioi_tinh" name="gioi_tinh" placeholder="Nam/Nữ" />
+            </label>
+          </div>
+
+          <label>
+            Địa chỉ thường trú
+            <textarea id="dia_chi_thuong_tru" name="dia_chi_thuong_tru" rows="3" placeholder="Địa chỉ trên CCCD"></textarea>
+          </label>
+
+          <label>
+            Ngày cấp CCCD
+            <input id="ngay_cap_cccd" name="ngay_cap_cccd" inputmode="numeric" placeholder="dd/mm/yyyy" />
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Thông tin liên hệ</legend>
+
+          <label>
+            Cổng vào
+            <select id="cong_vao" name="cong_vao" required>
+              <option value="Cổng chính">Cổng chính</option>
+              <option value="Cổng phụ">Cổng phụ</option>
+            </select>
+          </label>
+
+          <label>
+            Liên hệ thực hiện việc gì
+            <textarea id="noi_dung_lien_he" name="noi_dung_lien_he" rows="3" placeholder="Ví dụ: liên hệ làm việc, gặp cán bộ..." required></textarea>
+          </label>
+
+          <label>
+            Số điện thoại
+            <input id="so_dien_thoai" name="so_dien_thoai" type="tel" inputmode="tel" placeholder="Nếu có" />
+          </label>
+
+          <label>
+            Ghi chú
+            <textarea id="ghi_chu" name="ghi_chu" rows="2" placeholder="Nếu cần"></textarea>
+          </label>
+        </fieldset>
+
+        <input id="nhap_tay" name="nhap_tay" type="hidden" value="Không" />
+        <input id="raw_qr" name="raw_qr" type="hidden" />
+
+        <div class="form-actions">
+          <button id="saveBtn" type="submit" class="btn btn-primary">Lưu Google Sheet</button>
+          <button id="scanNextBtn" type="button" class="btn btn-secondary">Quét tiếp</button>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

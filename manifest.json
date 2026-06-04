@@ -1,0 +1,25 @@
+{
+  "name": "Quét QR CCCD",
+  "short_name": "QR CCCD",
+  "description": "PWA quét QR căn cước công dân và lưu dữ liệu vào Google Sheet.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f8f7",
+  "theme_color": "#0f766e",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='28' fill='%230f766e'/%3E%3Cpath fill='%23fff' d='M40 40h48v48H40V40Zm16 16v16h16V56H56Zm64-16h32v16h-16v16h16v16h-48V72h16V40ZM40 120h48v48H40v-48Zm16 16v16h16v-16H56Zm72-16h24v16h-24v-16Zm-24 0h16v48h-16v-48Zm32 32h24v16h-24v-16Z'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='72' fill='%230f766e'/%3E%3Cpath fill='%23fff' d='M96 96h128v128H96V96Zm40 40v48h48v-48h-48Zm200-40h80v40h-40v40h40v48H296v-40h40V96ZM96 336h128v128H96V336Zm40 40v48h48v-48h-48Zm216-40h64v40h-64v-40Zm-56 0h40v128h-40V336Zm80 88h64v40h-64v-40Z'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
