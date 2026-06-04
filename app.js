@@ -32,10 +32,14 @@ const fieldNames = [
   "ghi_chu",
 ];
 
-let qrScanner = null;
 let isScanning = false;
 let lastRawText = "";
 let lastScanHintAt = 0;
+let qrStream = null;
+let qrScanTimer = 0;
+let qrCanvas = null;
+let qrVideo = null;
+let qrDetector = null;
 
 document.addEventListener("DOMContentLoaded", () => {
   if ("serviceWorker" in navigator) {
@@ -82,8 +86,8 @@ function updateEnvironmentMessage() {
 async function startScan() {
   if (isScanning) return;
 
-  if (!window.Html5Qrcode) {
-    setMessage("Thư viện quét QR chưa tải xong. Hãy kiểm tra kết nối mạng rồi thử lại.", "error");
+  if (!window.BarcodeDetector && !window.jsQR) {
+    setMessage("Thư viện jsQR chưa tải xong. Hãy tải lại trang rồi thử lại.", "error");
     return;
   }
 
@@ -93,58 +97,95 @@ async function startScan() {
   }
 
   try {
-    elements.reader.innerHTML = "";
-    qrScanner = new Html5Qrcode("reader", getScannerOptions());
-    const cameraConfig = await getPreferredCameraConfig();
-
-    await qrScanner.start(
-      cameraConfig,
-      {
-        fps: 15,
-        disableFlip: false,
-        experimentalFeatures: {
-          useBarCodeDetectorIfSupported: true,
-        },
-      },
-      handleQrSuccess,
-      handleQrFailure
-    );
-
+    await stopScan();
+    createVideoReader();
+    qrStream = await openCameraStream();
+    qrVideo.srcObject = qrStream;
+    await qrVideo.play();
+    qrDetector = createBarcodeDetector();
     isScanning = true;
     setScannerButtons(true);
     elements.badge.textContent = "Đang quét";
     setMessage("Đưa QR CCCD vào khung camera, giữ cách khoảng 15-25 cm. Nếu chưa đọc được, bấm Chụp ảnh QR.", "info");
+    scanVideoFrame();
   } catch (error) {
+    await stopScan();
     setScannerButtons(false);
     restoreReaderPlaceholder();
     setMessage(`Không mở được camera: ${getCameraErrorMessage(error)}`, "error");
   }
 }
 
-function getScannerOptions() {
-  if (!window.Html5QrcodeSupportedFormats) return {};
-
-  return {
-    formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-  };
+function createVideoReader() {
+  elements.reader.innerHTML = "";
+  qrVideo = document.createElement("video");
+  qrVideo.setAttribute("playsinline", "true");
+  qrVideo.setAttribute("muted", "true");
+  qrVideo.muted = true;
+  qrVideo.autoplay = true;
+  elements.reader.appendChild(qrVideo);
 }
 
-async function getPreferredCameraConfig() {
+async function openCameraStream() {
   try {
-    const cameras = await Html5Qrcode.getCameras();
-    if (!cameras || cameras.length === 0) {
-      return { facingMode: { ideal: "environment" } };
-    }
-
-    const backCamera = cameras.find((camera) =>
-      /back|rear|environment|sau|camera 0/i.test(camera.label || "")
-    );
-
-    if (backCamera) return backCamera.id;
-    return { facingMode: { ideal: "environment" } };
-  } catch (error) {
-    return { facingMode: { ideal: "environment" } };
+    return await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+        focusMode: { ideal: "continuous" },
+      },
+      audio: false,
+    });
+  } catch (firstError) {
+    return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
   }
+}
+
+function createBarcodeDetector() {
+  if (!("BarcodeDetector" in window)) return null;
+  try {
+    return new BarcodeDetector({ formats: ["qr_code"] });
+  } catch (error) {
+    return null;
+  }
+}
+
+async function scanVideoFrame() {
+  if (!isScanning || !qrStream || !qrVideo) return;
+
+  try {
+    let rawText = "";
+    if (qrDetector) {
+      const codes = await qrDetector.detect(qrVideo);
+      rawText = codes && codes.length && codes[0].rawValue ? codes[0].rawValue : "";
+    }
+    if (!rawText) rawText = scanVideoWithJsQr();
+    if (rawText) {
+      await handleQrSuccess(rawText);
+      return;
+    }
+  } catch (error) {
+    console.warn(error);
+  }
+
+  handleQrFailure();
+  qrScanTimer = window.setTimeout(scanVideoFrame, 220);
+}
+
+function scanVideoWithJsQr() {
+  if (!qrVideo || qrVideo.readyState < 2 || !window.jsQR) return "";
+
+  const width = qrVideo.videoWidth || 0;
+  const height = qrVideo.videoHeight || 0;
+  if (width < 1 || height < 1) return "";
+
+  const canvas = getQrCanvas(width, height);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return "";
+
+  ctx.drawImage(qrVideo, 0, 0, width, height);
+  return decodeCanvasWithJsQr(canvas);
 }
 
 function handleQrFailure() {
@@ -158,20 +199,27 @@ function handleQrFailure() {
 }
 
 async function stopScan() {
-  if (!qrScanner || !isScanning) return;
-
-  try {
-    await qrScanner.stop();
-    await qrScanner.clear();
-  } catch (error) {
-    console.warn(error);
-  } finally {
-    qrScanner = null;
-    isScanning = false;
-    setScannerButtons(false);
-    elements.badge.textContent = "Đã dừng";
-    restoreReaderPlaceholder();
+  if (qrScanTimer) {
+    window.clearTimeout(qrScanTimer);
+    qrScanTimer = 0;
   }
+
+  if (qrStream) {
+    qrStream.getTracks().forEach((track) => track.stop());
+    qrStream = null;
+  }
+
+  if (qrVideo) {
+    qrVideo.pause();
+    qrVideo.srcObject = null;
+    qrVideo = null;
+  }
+
+  qrDetector = null;
+  isScanning = false;
+  setScannerButtons(false);
+  elements.badge.textContent = "Đã dừng";
+  restoreReaderPlaceholder();
 }
 
 async function handleQrSuccess(rawText) {
@@ -208,67 +256,228 @@ async function scanQrImage(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
 
-  if (!window.Html5Qrcode) {
-    setMessage("Thư viện quét QR chưa tải xong. Hãy kiểm tra mạng rồi thử lại.", "error");
+  if (!window.BarcodeDetector && !window.jsQR) {
+    setMessage("Thư viện jsQR chưa tải xong. Hãy tải lại trang rồi thử lại.", "error");
     return;
   }
 
   setMessage("Đang đọc QR từ ảnh vừa chọn.", "info");
 
-  const scanner = new Html5Qrcode("reader", getScannerOptions());
-
   try {
-    const rawText = await scanner.scanFile(file, true);
-    await scanner.clear();
+    const rawText = await decodeQrFromImageFile(file);
+    if (!rawText) {
+      restoreReaderPlaceholder();
+      setMessage("Chưa đọc được QR từ ảnh. Hãy chụp sát riêng vùng QR, đủ sáng, không bị lóa rồi thử lại.", "error");
+      return;
+    }
     lastRawText = "";
     await handleQrSuccess(rawText);
   } catch (error) {
-    try {
-      await scanner.clear();
-    } catch (clearError) {
-      console.warn(clearError);
-    }
     restoreReaderPlaceholder();
-    setMessage("Chưa đọc được QR từ ảnh. Hãy chụp rõ phần QR, đủ sáng, không bị lóa rồi thử lại.", "error");
+    setMessage(`Chưa đọc được QR từ ảnh: ${error.message || error}`, "error");
   }
+}
+
+async function decodeQrFromImageFile(file) {
+  const image = await loadImageFromFile(file);
+
+  if (qrDetector) {
+    const detected = await detectImageWithBarcodeDetector(image);
+    if (detected) return detected;
+  } else {
+    const detector = createBarcodeDetector();
+    if (detector) {
+      const detected = await detectImageWithBarcodeDetector(image, detector);
+      if (detected) return detected;
+    }
+  }
+
+  return decodeImageWithJsQrRegions(image);
+}
+
+function loadImageFromFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(image);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Không mở được ảnh đã chọn."));
+    };
+    image.src = url;
+  });
+}
+
+async function detectImageWithBarcodeDetector(image, detector = qrDetector) {
+  if (!detector) return "";
+  try {
+    const codes = await detector.detect(image);
+    return codes && codes.length && codes[0].rawValue ? codes[0].rawValue : "";
+  } catch (error) {
+    return "";
+  }
+}
+
+function decodeImageWithJsQrRegions(image) {
+  if (!window.jsQR) return "";
+
+  const regions = getImageScanRegions(image.naturalWidth, image.naturalHeight);
+  for (const region of regions) {
+    const canvas = drawImageRegionToCanvas(image, region);
+    const rawText = decodeCanvasWithJsQr(canvas);
+    if (rawText) return rawText;
+  }
+
+  return "";
+}
+
+function getImageScanRegions(width, height) {
+  const regions = [{ x: 0, y: 0, w: width, h: height }];
+  const stepX = width / 4;
+  const stepY = height / 4;
+  const sizes = [
+    { w: width * 0.7, h: height * 0.7 },
+    { w: width * 0.55, h: height * 0.55 },
+    { w: width * 0.4, h: height * 0.4 },
+  ];
+
+  for (const size of sizes) {
+    for (let y = 0; y <= height - size.h + 1; y += stepY) {
+      for (let x = 0; x <= width - size.w + 1; x += stepX) {
+        regions.push({
+          x: Math.max(0, Math.round(x)),
+          y: Math.max(0, Math.round(y)),
+          w: Math.min(width, Math.round(size.w)),
+          h: Math.min(height, Math.round(size.h)),
+        });
+      }
+    }
+  }
+
+  regions.push(
+    { x: Math.round(width * 0.45), y: 0, w: Math.round(width * 0.55), h: height },
+    { x: 0, y: 0, w: Math.round(width * 0.55), h: height },
+    { x: 0, y: 0, w: width, h: Math.round(height * 0.55) },
+    { x: 0, y: Math.round(height * 0.35), w: width, h: Math.round(height * 0.65) }
+  );
+
+  return regions.filter((r) => r.w > 80 && r.h > 80);
+}
+
+function drawImageRegionToCanvas(image, region) {
+  const maxEdge = 1800;
+  const scale = Math.min(1, maxEdge / Math.max(region.w, region.h));
+  const targetWidth = Math.max(1, Math.round(region.w * scale));
+  const targetHeight = Math.max(1, Math.round(region.h * scale));
+  const canvas = getQrCanvas(targetWidth, targetHeight);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(image, region.x, region.y, region.w, region.h, 0, 0, targetWidth, targetHeight);
+  return canvas;
+}
+
+function getQrCanvas(width, height) {
+  if (!qrCanvas) qrCanvas = document.createElement("canvas");
+  qrCanvas.width = width;
+  qrCanvas.height = height;
+  return qrCanvas;
+}
+
+function decodeCanvasWithJsQr(canvas) {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx || !window.jsQR) return "";
+
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const code = window.jsQR(imageData.data, canvas.width, canvas.height, {
+    inversionAttempts: "attemptBoth",
+  });
+  return code && code.data ? code.data : "";
 }
 
 function parseCCCD(rawText) {
   const raw = String(rawText || "").trim();
-  const parts = raw.split("|").map((item) => item.trim());
-
-  if (parts.length < 6) {
-    return {
-      isValid: false,
-      message: "QR không đúng định dạng CCCD. Dữ liệu CCCD thường được phân tách bằng ký tự |.",
-    };
-  }
-
   const data = {
-    so_cccd: normalizeDigits(parts[0]),
-    so_cmnd_cu: normalizeDigits(parts[1]),
-    ho_ten: normalizeName(parts[2]),
-    ngay_sinh: normalizeDate(parts[3]),
-    gioi_tinh: parts[4] || "",
-    dia_chi_thuong_tru: parts[5] || "",
-    ngay_cap_cccd: normalizeDate(parts[6]),
+    so_cccd: "",
+    so_cmnd_cu: "",
+    ho_ten: "",
+    ngay_sinh: "",
+    gioi_tinh: "",
+    dia_chi_thuong_tru: "",
+    ngay_cap_cccd: "",
   };
 
-  if (!/^\d{12}$/.test(data.so_cccd)) {
+  if (!raw) {
     return {
       isValid: false,
-      message: "Không tìm thấy số CCCD 12 số trong QR.",
+      message: "Không có dữ liệu QR để đọc.",
     };
   }
 
-  if (!data.ho_ten) {
+  if (raw.includes("|")) {
+    const parts = raw.split("|").map((item) => item.trim());
+    data.so_cccd = normalizeDigits(parts[0]).slice(0, 12);
+    data.so_cmnd_cu = normalizeDigits(parts[1]).slice(0, 12);
+    data.ho_ten = normalizeName(parts[2]);
+    data.ngay_sinh = normalizeDate(parts[3]);
+    data.gioi_tinh = normalizeGender(parts[4]);
+    data.dia_chi_thuong_tru = parts[5] || "";
+    data.ngay_cap_cccd = normalizeDate(parts[6]);
+  } else {
+    parseLabelQr(raw, data);
+  }
+
+  if (!data.so_cccd && !data.ho_ten) {
     return {
       isValid: false,
-      message: "Không tìm thấy họ tên trong QR CCCD.",
+      message: "Đã decode được QR nhưng không nhận ra dữ liệu CCCD. Hãy thử chụp sát riêng vùng QR.",
+    };
+  }
+
+  if (data.so_cccd && !/^\d{12}$/.test(data.so_cccd)) {
+    return {
+      isValid: false,
+      message: "Đã đọc QR nhưng số CCCD không đủ 12 số.",
     };
   }
 
   return { isValid: true, data };
+}
+
+function parseLabelQr(raw, data) {
+  const labelMap = {
+    "so cccd": "so_cccd",
+    "cccd": "so_cccd",
+    "so can cuoc": "so_cccd",
+    "can cuoc": "so_cccd",
+    "so cmnd": "so_cmnd_cu",
+    "cmnd": "so_cmnd_cu",
+    "ho ten": "ho_ten",
+    "hovaten": "ho_ten",
+    "ngay sinh": "ngay_sinh",
+    "gioi tinh": "gioi_tinh",
+    "dia chi thuong tru": "dia_chi_thuong_tru",
+    "thuong tru": "dia_chi_thuong_tru",
+    "ngay cap": "ngay_cap_cccd",
+    "ngay cap cccd": "ngay_cap_cccd",
+  };
+
+  const pattern = /([^:：;\n]+)\s*[:：]\s*([^;\n]+)/g;
+  let match = pattern.exec(raw);
+
+  while (match) {
+    const key = labelMap[normalizeVietnameseKey(match[1])];
+    const value = match[2].trim();
+    if (key) {
+      if (key === "so_cccd" || key === "so_cmnd_cu") data[key] = normalizeDigits(value).slice(0, 12);
+      else if (key === "ngay_sinh" || key === "ngay_cap_cccd") data[key] = normalizeDate(value);
+      else if (key === "gioi_tinh") data[key] = normalizeGender(value);
+      else if (key === "ho_ten") data[key] = normalizeName(value);
+      else data[key] = value;
+    }
+    match = pattern.exec(raw);
+  }
 }
 
 function normalizeDate(value) {
@@ -313,6 +522,24 @@ function normalizeDigits(value) {
 
 function normalizeName(value) {
   return String(value || "").trim().replace(/\s+/g, " ").toUpperCase();
+}
+
+function normalizeGender(value) {
+  const text = normalizeVietnameseKey(value);
+  if (text === "nam" || text === "male" || text === "m") return "Nam";
+  if (text === "nu" || text === "female" || text === "f") return "Nữ";
+  return String(value || "").trim();
+}
+
+function normalizeVietnameseKey(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ");
 }
 
 function onlyDigits(event) {
